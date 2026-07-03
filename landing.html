@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BioControl — Control de asistencia biométrico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink: #0B1221;
+    --surface: #121B2E;
+    --surface-2: #182338;
+    --cyan: #00C2FF;
+    --cyan-dim: rgba(0,194,255,0.14);
+    --amber: #FF7849;
+    --amber-dim: rgba(255,120,73,0.16);
+    --mist: #AEC0D6;
+    --white: #F4F8FC;
+    --line: rgba(174,192,214,0.14);
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+
+  body{
+    background:var(--ink);
+    color:var(--mist);
+    font-family:var(--font-body);
+    line-height:1.6;
+    overflow-x:hidden;
+  }
+
+  body::before{
+    content:'';
+    position:fixed; inset:0;
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(0,194,255,0.07), transparent 40%),
+      radial-gradient(circle at 85% 60%, rgba(255,120,73,0.05), transparent 45%);
+    pointer-events:none;
+    z-index:0;
+  }
+
+  h1,h2,h3,h4{ font-family:var(--font-display); color:var(--white); font-weight:600; letter-spacing:-0.01em; }
+  a{ text-decoration:none; color:inherit; }
+  ul{ list-style:none; }
+  section{ position:relative; z-index:1; padding:120px 8vw; }
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:10px;
+    font-family:var(--font-mono); font-size:0.75rem; letter-spacing:0.18em;
+    color:var(--cyan); text-transform:uppercase; margin-bottom:18px;
+  }
+  .eyebrow::before{ content:''; width:24px; height:1px; background:var(--cyan); }
+  .accent{ color:var(--cyan); }
+  .accent-amber{ color:var(--amber); }
+
+  /* ===== NAV ===== */
+  nav{
+    position:fixed; top:0; left:0; right:0; z-index:100;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:20px 8vw;
+    background:rgba(11,18,33,0.4);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid transparent;
+    transition:all .35s ease;
+  }
+  nav.scrolled{ background:rgba(11,18,33,0.85); border-bottom:1px solid var(--line); padding:14px 8vw; }
+  .logo{ font-family:var(--font-display); font-size:1.3rem; font-weight:700; color:var(--white); }
+  .nav-links{ display:flex; gap:36px; align-items:center; }
+  .nav-links a{
+    font-size:0.9rem; color:var(--mist); position:relative; transition:color .25s;
+  }
+  .nav-links a:hover{ color:var(--white); }
+  .nav-links a::after{
+    content:''; position:absolute; left:0; bottom:-6px; width:0; height:1px;
+    background:var(--cyan); transition:width .25s;
+  }
+  .nav-links a:hover::after{ width:100%; }
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    padding:12px 24px; border-radius:8px; font-family:var(--font-body); font-weight:600;
+    font-size:0.9rem; cursor:pointer; border:1px solid transparent; transition:all .25s ease;
+  }
+  .btn-primary{ background:var(--amber); color:var(--ink); }
+  .btn-primary:hover{ background:#ff8a63; transform:translateY(-2px); box-shadow:0 10px 30px -10px rgba(255,120,73,0.5); }
+  .btn-ghost{ border-color:var(--line); color:var(--white); }
+  .btn-ghost:hover{ border-color:var(--cyan); color:var(--cyan); }
+  .burger{ display:none; flex-direction:column; gap:5px; cursor:pointer; z-index:101; }
+  .burger span{ width:24px; height:2px; background:var(--white); transition:.3s; }
+
+  /* ===== HERO ===== */
+  #inicio{
+    min-height:100vh; display:flex; align-items:center;
+    padding-top:160px; padding-bottom:80px;
+    gap:60px;
+  }
+  .hero-grid{ display:grid; grid-template-columns:1.1fr 0.9fr; gap:60px; align-items:center; width:100%; }
+  .hero-text h1{ font-size:clamp(2.4rem, 4.2vw, 3.6rem); line-height:1.12; margin-bottom:22px; }
+  .hero-text p{ font-size:1.08rem; max-width:480px; margin-bottom:36px; color:var(--mist); }
+  .hero-actions{ display:flex; gap:16px; flex-wrap:wrap; margin-bottom:40px; }
+
+  .readout{
+    font-family:var(--font-mono); font-size:0.78rem; color:var(--cyan);
+    display:flex; align-items:center; gap:10px; letter-spacing:0.04em;
+  }
+  .readout .dot{ width:7px; height:7px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan); animation:pulse 1.6s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+
+  /* Scanner visual */
+  .scanner-wrap{ display:flex; justify-content:center; align-items:center; }
+  .scanner{
+    position:relative; width:340px; height:340px;
+    display:flex; align-items:center; justify-content:center;
+    border-radius:24px;
+    background:linear-gradient(160deg, var(--surface), var(--surface-2));
+    border:1px solid var(--line);
+  }
+  .scanner::before,.scanner::after{
+    content:''; position:absolute; width:28px; height:28px; border:2px solid var(--cyan); opacity:0.6;
+  }
+  .scanner::before{ top:14px; left:14px; border-right:none; border-bottom:none; border-radius:6px 0 0 0; }
+  .scanner::after{ bottom:14px; right:14px; border-left:none; border-top:none; border-radius:0 0 6px 0; }
+  .corner-tr{ position:absolute; top:14px; right:14px; width:28px; height:28px; border:2px solid var(--cyan); opacity:0.6; border-left:none; border-bottom:none; border-radius:0 6px 0 0; }
+  .corner-bl{ position:absolute; bottom:14px; left:14px; width:28px; height:28px; border:2px solid var(--cyan); opacity:0.6; border-right:none; border-top:none; border-radius:0 0 0 6px; }
+
+  .fingerprint{ width:160px; height:190px; position:relative; overflow:hidden; }
+  .fingerprint svg{ width:100%; height:100%; }
+  .fp-line{ fill:none; stroke:var(--mist); stroke-width:2.2; stroke-linecap:round; opacity:0.85; }
+  .scan-bar{
+    position:absolute; left:0; right:0; height:46px; top:0;
+    background:linear-gradient(180deg, transparent, rgba(0,194,255,0.55), transparent);
+    animation:scan 2.6s ease-in-out infinite;
+    filter:blur(1px);
+  }
+  @keyframes scan{
+    0%{ top:-46px; } 50%{ top:170px; } 100%{ top:-46px; }
+  }
+  .scan-status{
+    position:absolute; bottom:-44px; left:50%; transform:translateX(-50%);
+    font-family:var(--font-mono); font-size:0.72rem; color:var(--cyan);
+    white-space:nowrap; letter-spacing:0.06em;
+  }
+
+  /* ===== PROBLEMA ===== */
+  .section-head{ max-width:640px; margin-bottom:64px; }
+  .section-head h2{ font-size:clamp(1.8rem,3vw,2.4rem); }
+  .grid-4{ display:grid; grid-template-columns:repeat(4,1fr); gap:24px; }
+  .card{
+    background:var(--surface); border:1px solid var(--line); border-radius:16px;
+    padding:32px 26px; transition:all .3s ease;
+  }
+  .card:hover{ transform:translateY(-6px); border-color:var(--cyan); box-shadow:0 20px 40px -20px rgba(0,194,255,0.25); }
+  .card .num{ font-family:var(--font-mono); color:var(--amber); font-size:0.8rem; margin-bottom:18px; display:block; }
+  .card h3{ font-size:1.1rem; margin-bottom:10px; }
+  .card p{ font-size:0.92rem; color:var(--mist); }
+
+  /* ===== SOLUCION ===== */
+  .split{ display:grid; grid-template-columns:1fr 1fr; gap:70px; align-items:center; }
+  .split h2{ font-size:clamp(1.8rem,3vw,2.4rem); margin-bottom:22px; }
+  .split p{ margin-bottom:18px; color:var(--mist); }
+  .check-list{ margin-top:26px; display:flex; flex-direction:column; gap:14px; }
+  .check-list li{ display:flex; gap:12px; align-items:flex-start; font-size:0.95rem; color:var(--white); }
+  .check-list li::before{ content:'✓'; color:var(--cyan); font-weight:700; }
+
+  .device-mock{
+    background:linear-gradient(160deg, var(--surface), var(--surface-2));
+    border:1px solid var(--line); border-radius:20px; padding:50px;
+    display:flex; flex-direction:column; align-items:center; gap:18px;
+    position:relative;
+  }
+  .device-mock .ring{
+    width:120px; height:120px; border-radius:50%;
+    border:2px solid var(--cyan); display:flex; align-items:center; justify-content:center;
+    box-shadow:0 0 0 8px var(--cyan-dim);
+    position:relative;
+  }
+  .device-mock .ring::after{
+    content:'✓'; font-size:2.2rem; color:var(--cyan); font-family:var(--font-display);
+  }
+  .device-mock .tag{ font-family:var(--font-mono); font-size:0.75rem; color:var(--amber); letter-spacing:0.08em; }
+  .device-mock .id-line{ font-family:var(--font-mono); font-size:0.78rem; color:var(--mist); text-align:center; }
+
+  /* ===== FUNCIONAMIENTO ===== */
+  .steps{ display:grid; grid-template-columns:repeat(3,1fr); gap:30px; }
+  .step{ position:relative; padding-top:10px; }
+  .step .step-num{
+    font-family:var(--font-mono); font-size:2.6rem; color:transparent;
+    -webkit-text-stroke:1px var(--cyan); display:block; margin-bottom:18px;
+  }
+  .step h3{ font-size:1.15rem; margin-bottom:10px; }
+  .step p{ font-size:0.92rem; color:var(--mist); }
+  .step-line{ position:absolute; top:24px; left:60px; right:-20px; height:1px; background:var(--line); }
+  .step:last-child .step-line{ display:none; }
+
+  /* ===== BENEFICIOS ===== */
+  .grid-stats{ display:grid; grid-template-columns:repeat(4,1fr); gap:24px; }
+  .stat-card{
+    background:linear-gradient(160deg, var(--surface), var(--surface-2));
+    border:1px solid var(--line); border-radius:16px; padding:34px 24px;
+    text-align:left;
+  }
+  .stat-card .stat-num{
+    font-family:var(--font-mono); font-size:2.4rem; color:var(--white); font-weight:500;
+    display:block; margin-bottom:8px;
+  }
+  .stat-card .stat-num .accent{ color:var(--cyan); }
+  .stat-card p{ font-size:0.88rem; color:var(--mist); }
+
+  /* ===== CONTACTO ===== */
+  .contact-grid{ display:grid; grid-template-columns:1fr 1fr; gap:60px; }
+  .contact-info h2{ font-size:clamp(1.8rem,3vw,2.4rem); margin-bottom:18px; }
+  .contact-info p{ margin-bottom:30px; }
+  .info-row{ display:flex; gap:14px; margin-bottom:18px; font-size:0.92rem; }
+  .info-row span.label{ font-family:var(--font-mono); color:var(--amber); min-width:90px; font-size:0.78rem; padding-top:3px; }
+
+  form{ display:flex; flex-direction:column; gap:16px; }
+  .field{ display:flex; flex-direction:column; gap:8px; }
+  .field label{ font-family:var(--font-mono); font-size:0.72rem; color:var(--mist); letter-spacing:0.06em; text-transform:uppercase; }
+  .field input, .field textarea{
+    background:var(--surface); border:1px solid var(--line); border-radius:10px;
+    padding:13px 16px; color:var(--white); font-family:var(--font-body); font-size:0.92rem;
+    outline:none; transition:border-color .25s;
+  }
+  .field input:focus, .field textarea:focus{ border-color:var(--cyan); }
+  .field textarea{ resize:vertical; min-height:100px; }
+
+  footer{
+    padding:36px 8vw; border-top:1px solid var(--line);
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:0.82rem; color:var(--mist); position:relative; z-index:1;
+  }
+
+  /* reveal */
+  .reveal{ opacity:0; transform:translateY(28px); transition:opacity .7s ease, transform .7s ease; }
+  .reveal.show{ opacity:1; transform:translateY(0); }
+
+  @media (max-width:900px){
+    .hero-grid, .split, .contact-grid{ grid-template-columns:1fr; }
+    .scanner-wrap{ order:-1; }
+    .grid-4{ grid-template-columns:repeat(2,1fr); }
+    .grid-stats{ grid-template-columns:repeat(2,1fr); }
+    .steps{ grid-template-columns:1fr; }
+    .step-line{ display:none; }
+    .nav-links{ display:none; }
+    .burger{ display:flex; }
+    section{ padding:90px 6vw; }
+  }
+  @media (max-width:480px){
+    .grid-4, .grid-stats{ grid-template-columns:1fr; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation:none !important; transition:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav id="navbar">
+  <div class="logo">Bio<span class="accent">Control</span></div>
+  <ul class="nav-links">
+    <li><a href="#inicio">Inicio</a></li>
+    <li><a href="#problema">Problema</a></li>
+    <li><a href="#solucion">Solución</a></li>
+    <li><a href="#alcance">Alcance</a></li>
+    <li><a href="#funcionamiento">Funcionamiento</a></li>
+    <li><a href="#beneficios">Beneficios</a></li>
+    <li><a href="#contacto" class="btn btn-primary" style="padding:10px 20px;">Agenda una demo</a></li>
+  </ul>
+  <div class="burger" id="burger"><span></span><span></span><span></span></div>
+</nav>
+
+<!-- mobile menu -->
+<div id="mobileMenu" style="display:none; position:fixed; inset:0; background:var(--ink); z-index:99; flex-direction:column; align-items:center; justify-content:center; gap:32px;">
+  <a href="#inicio" class="mobile-link" style="font-family:var(--font-display); font-size:1.4rem;">Inicio</a>
+  <a href="#problema" class="mobile-link" style="font-family:var(--font-display); font-size:1.4rem;">Problema</a>
+  <a href="#solucion" class="mobile-link" style="font-family:var(--font-display); font-size:1.4rem;">Solución</a>
+  <a href="#alcance" class="mobile-link" style="font-family:var(--font-display); font-size:1.4rem;">Alcance</a>
+  <a href="#funcionamiento" class="mobile-link" style="font-family:var(--font-display); font-size:1.4rem;">Funcionamiento</a>
+  <a href="#beneficios" class="mobile-link" style="font-family:var(--font-display); font-size:1.4rem;">Beneficios</a>
+  <a href="#contacto" class="btn btn-primary mobile-link">Agenda una demo</a>
+</div>
+
+<!-- ===== HERO ===== -->
+<section id="inicio">
+  <div class="hero-grid">
+    <div class="hero-text reveal show">
+      <div class="eyebrow">Control de asistencia biométrico</div>
+      <h1>Tu huella es la única contraseña que nadie puede prestar, olvidar ni falsificar.</h1>
+      <p>BioControl es un sistema web pensado para instituciones educativas y microempresas que reemplaza el papel, las tarjetas y los olvidos por un registro de asistencia instantáneo, seguro y 100% trazable, con respaldo de huella digital en cada marca.</p>
+      <div class="hero-actions">
+        <a href="#funcionamiento" class="btn btn-primary">Ver cómo funciona</a>
+        <a href="#contacto" class="btn btn-ghost">Solicitar una demo</a>
+      </div>
+      <div class="readout"><span class="dot"></span><span id="readoutText">SISTEMA ACTIVO — LISTO PARA VERIFICAR</span></div>
+    </div>
+
+    <div class="scanner-wrap reveal show">
+      <div class="scanner">
+        <div class="corner-tr"></div>
+        <div class="corner-bl"></div>
+        <div class="fingerprint">
+          <svg viewBox="0 0 160 190">
+            <path class="fp-line" d="M80 15c-35 0-62 27-62 62v40c0 25 12 45 30 58"/>
+            <path class="fp-line" d="M80 30c-27 0-47 21-47 47v40c0 18 8 33 20 43"/>
+            <path class="fp-line" d="M80 45c-19 0-32 15-32 32v45c0 12 5 22 13 30"/>
+            <path class="fp-line" d="M80 60c-11 0-17 9-17 17v52c0 7 3 13 7 18"/>
+            <path class="fp-line" d="M80 15c35 0 62 27 62 62v40c0 25-12 45-30 58"/>
+            <path class="fp-line" d="M80 30c27 0 47 21 47 47v40c0 18-8 33-20 43"/>
+            <path class="fp-line" d="M80 45c19 0 32 15 32 32v45c0 12-5 22-13 30"/>
+            <path class="fp-line" d="M80 60c11 0 17 9 17 17v52c0 7-3 13-7 18"/>
+            <path class="fp-line" d="M80 78c-3 0-6 2-6 7v40"/>
+            <path class="fp-line" d="M80 78c3 0 6 2 6 7v40"/>
+          </svg>
+          <div class="scan-bar"></div>
+        </div>
+        <div class="scan-status" id="scanStatus">ESCANEANDO...</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PROBLEMA ===== -->
+<section id="problema">
+  <div class="section-head reveal">
+    <div class="eyebrow">El problema</div>
+    <h2>El control de asistencia tradicional tiene fugas</h2>
+    <p style="margin-top:18px; font-size:0.98rem;">Las listas físicas generan inconsistencias, pérdida de información y dificultad para construir reportes confiables. El resultado: falta de eficiencia y de seguridad en un proceso que debería ser simple.</p>
+  </div>
+  <div class="grid-4">
+    <div class="card reveal">
+      <span class="num">FUGA 01</span>
+      <h3>Suplantación</h3>
+      <p>Un compañero marca por otro y nadie lo nota hasta que ya es tarde.</p>
+    </div>
+    <div class="card reveal">
+      <span class="num">FUGA 02</span>
+      <h3>Planillas perdidas</h3>
+      <p>Papeles que se traspapelan, se manchan o simplemente se manipulan.</p>
+    </div>
+    <div class="card reveal">
+      <span class="num">FUGA 03</span>
+      <h3>Horas administrativas</h3>
+      <p>Tiempo que se va consolidando registros a mano en una hoja de cálculo.</p>
+    </div>
+    <div class="card reveal">
+      <span class="num">FUGA 04</span>
+      <h3>Cero trazabilidad</h3>
+      <p>Sin evidencia confiable de quién entró, a qué hora y desde dónde.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SOLUCION ===== -->
+<section id="solucion">
+  <div class="split">
+    <div class="reveal">
+      <div class="eyebrow">El propósito</div>
+      <h2>Una huella, un registro, cero dudas</h2>
+      <p>BioControl es una aplicación web moderna, segura y fácil de usar, diseñada para instituciones educativas y microempresas que necesitan un sistema confiable de control de asistencia.</p>
+      <p>Verifica la identidad de cada persona con un lector biométrico DigitalPersona U.are.U 4500 como método principal, y validación de documento como alternativa cuando la huella está deteriorada. Toda la información se almacena en una base de datos, lo que permite hacer seguimiento en tiempo real y generar reportes que apoyan la toma de decisiones de los administradores.</p>
+      <ul class="check-list">
+        <li>Verificación biométrica en tiempo real</li>
+        <li>Respaldo por escaneo de documento de identidad</li>
+        <li>Registro automático, sin intervención manual</li>
+        <li>Historial completo y auditable de cada marca</li>
+      </ul>
+    </div>
+    <div class="reveal">
+      <div class="device-mock">
+        <div class="ring"></div>
+        <div class="tag">IDENTIDAD VERIFICADA</div>
+        <div class="id-line">ID: BC-0427 · 07:58:12 a.m.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== ALCANCE FUNCIONAL ===== -->
+<section id="alcance">
+  <div class="section-head reveal">
+    <div class="eyebrow">Alcance funcional</div>
+    <h2>Todo lo que necesitas para administrar la asistencia</h2>
+    <p style="margin-top:18px; font-size:0.98rem;">Desde el registro de la huella hasta el reporte final, BioControl cubre todo el ciclo de la asistencia en un solo lugar.</p>
+  </div>
+  <div class="grid-4">
+    <div class="card reveal">
+      <span class="num">01</span>
+      <h3>Gestión de usuarios</h3>
+      <p>Crea, edita y administra los perfiles de cada persona vinculada al sistema.</p>
+    </div>
+    <div class="card reveal">
+      <span class="num">02</span>
+      <h3>Registro biométrico</h3>
+      <p>Captura y asocia la huella digital de cada usuario al momento de su vinculación.</p>
+    </div>
+    <div class="card reveal">
+      <span class="num">03</span>
+      <h3>Control automático</h3>
+      <p>Cada marca de entrada o salida queda registrada sola, sin digitación manual.</p>
+    </div>
+    <div class="card reveal">
+      <span class="num">04</span>
+      <h3>Historial de registros</h3>
+      <p>Consulta en cualquier momento las marcas pasadas de cualquier usuario.</p>
+    </div>
+    <div class="card reveal">
+      <span class="num">05</span>
+      <h3>Generación de reportes</h3>
+      <p>Exporta reportes listos para apoyar decisiones administrativas.</p>
+    </div>
+    <div class="card reveal">
+      <span class="num">06</span>
+      <h3>Roles y permisos</h3>
+      <p>Define qué puede ver y hacer cada tipo de usuario dentro del sistema.</p>
+    </div>
+    <div class="card reveal">
+      <span class="num">07</span>
+      <h3>Estadísticas</h3>
+      <p>Visualiza el comportamiento de la asistencia con paneles claros y actualizados.</p>
+    </div>
+    <div class="card reveal">
+      <span class="num">08</span>
+      <h3>Alternativa por documento</h3>
+      <p>Si la huella está deteriorada, el sistema permite verificar con escaneo de documento.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FUNCIONAMIENTO ===== -->
+<section id="funcionamiento">
+  <div class="section-head reveal">
+    <div class="eyebrow">Funcionamiento</div>
+    <h2>Tres pasos, menos de un segundo</h2>
+  </div>
+  <div class="steps">
+    <div class="step reveal">
+      <span class="step-num">01</span>
+      <div class="step-line"></div>
+      <h3>Coloca tu huella</h3>
+      <p>La persona apoya el dedo en el lector biométrico instalado en el punto de acceso.</p>
+    </div>
+    <div class="step reveal">
+      <span class="step-num">02</span>
+      <div class="step-line"></div>
+      <h3>BioControl verifica</h3>
+      <p>El sistema compara la huella contra la base de datos y confirma la identidad en tiempo real.</p>
+    </div>
+    <div class="step reveal">
+      <span class="step-num">03</span>
+      <h3>Registro automático</h3>
+      <p>La hora exacta queda guardada sin que nadie tenga que escribirla ni revisarla manualmente.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== BENEFICIOS ===== -->
+<section id="beneficios">
+  <div class="section-head reveal">
+    <div class="eyebrow">Beneficios</div>
+    <h2>Resultados que se notan desde la primera semana</h2>
+  </div>
+  <div class="grid-stats">
+    <div class="stat-card reveal">
+      <span class="stat-num"><span class="counter" data-target="99.8" data-suffix="%">0</span></span>
+      <p>Precisión en la verificación biométrica</p>
+    </div>
+    <div class="stat-card reveal">
+      <span class="stat-num"><span class="accent"><span class="counter" data-target="1" data-prefix="&lt;">0</span>s</span></span>
+      <p>Tiempo promedio de registro por persona</p>
+    </div>
+    <div class="stat-card reveal">
+      <span class="stat-num"><span class="counter" data-target="100" data-suffix="%">0</span></span>
+      <p>Trazabilidad de cada marca de asistencia</p>
+    </div>
+    <div class="stat-card reveal">
+      <span class="stat-num"><span class="accent-amber"><span class="counter" data-target="80" data-prefix="-" data-suffix="%">0</span></span></span>
+      <p>Menos tiempo administrativo consolidando registros</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== CONTACTO ===== -->
+<section id="contacto">
+  <div class="contact-grid">
+    <div class="contact-info reveal">
+      <div class="eyebrow">Contacto</div>
+      <h2>Lleva BioControl a tu institución</h2>
+      <p>Cuéntanos sobre tu equipo o institución y te mostramos cómo se vería BioControl funcionando en tu punto de acceso.</p>
+      <div class="info-row"><span class="label">CORREO</span><span>contacto@biocontrol.com</span></div>
+      <div class="info-row"><span class="label">TELÉFONO</span><span>+57 300 000 0000</span></div>
+      <div class="info-row"><span class="label">UBICACIÓN</span><span>Medellín, Colombia</span></div>
+    </div>
+    <form class="reveal" onsubmit="event.preventDefault(); this.querySelector('.btn').textContent='Mensaje enviado ✓';">
+      <div class="field">
+        <label>Nombre</label>
+        <input type="text" placeholder="Tu nombre completo" required>
+      </div>
+      <div class="field">
+        <label>Correo</label>
+        <input type="email" placeholder="tucorreo@empresa.com" required>
+      </div>
+      <div class="field">
+        <label>Mensaje</label>
+        <textarea placeholder="Cuéntanos sobre tu institución o empresa"></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary" style="margin-top:6px;">Enviar mensaje</button>
+    </form>
+  </div>
+</section>
+
+<footer>
+  <span>© 2026 BioControl</span>
+  <span>Hecho en Medellín</span>
+</footer>
+
+<script>
+  // navbar on scroll
+  const navbar = document.getElementById('navbar');
+  window.addEventListener('scroll', () => {
+    navbar.classList.toggle('scrolled', window.scrollY > 40);
+  });
+
+  // mobile menu
+  const burger = document.getElementById('burger');
+  const mobileMenu = document.getElementById('mobileMenu');
+  burger.addEventListener('click', () => {
+    const isOpen = mobileMenu.style.display === 'flex';
+    mobileMenu.style.display = isOpen ? 'none' : 'flex';
+  });
+  document.querySelectorAll('.mobile-link').forEach(l => {
+    l.addEventListener('click', () => mobileMenu.style.display = 'none');
+  });
+
+  // reveal on scroll
+  const revealEls = document.querySelectorAll('.reveal:not(.show)');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if(e.isIntersecting){
+        e.target.classList.add('show');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold:0.15 });
+  revealEls.forEach(el => io.observe(el));
+
+  // animated counters
+  const counters = document.querySelectorAll('.counter');
+  const counterIO = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){
+        const el = entry.target;
+        const target = parseFloat(el.dataset.target);
+        const prefix = el.dataset.prefix || '';
+        const suffix = el.dataset.suffix || '';
+        const isDecimal = target % 1 !== 0;
+        let current = 0;
+        const duration = 1400;
+        const start = performance.now();
+        function tick(now){
+          const progress = Math.min((now - start) / duration, 1);
+          current = target * progress;
+          el.textContent = prefix + (isDecimal ? current.toFixed(1) : Math.round(current)) + suffix;
+          if(progress < 1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+        counterIO.unobserve(el);
+      }
+    });
+  }, { threshold:0.5 });
+  counters.forEach(c => counterIO.observe(c));
+
+  // scan status cycling text
+  const statuses = ["ESCANEANDO...", "HUELLA DETECTADA", "VERIFICANDO IDENTIDAD", "ACCESO VERIFICADO ✓"];
+  let si = 0;
+  const scanStatus = document.getElementById('scanStatus');
+  setInterval(() => {
+    si = (si + 1) % statuses.length;
+    scanStatus.style.opacity = 0;
+    setTimeout(() => {
+      scanStatus.textContent = statuses[si];
+      scanStatus.style.opacity = 1;
+    }, 250);
+  }, 2200);
+  scanStatus.style.transition = 'opacity .25s ease';
+
+  // readout text cycling
+  const readouts = ["SISTEMA ACTIVO — LISTO PARA VERIFICAR", "BASE DE DATOS SINCRONIZADA", "CONEXIÓN SEGURA ESTABLECIDA"];
+  let ri = 0;
+  const readoutText = document.getElementById('readoutText');
+  setInterval(() => {
+    ri = (ri + 1) % readouts.length;
+    readoutText.style.opacity = 0;
+    setTimeout(() => {
+      readoutText.textContent = readouts[ri];
+      readoutText.style.opacity = 1;
+    }, 250);
+  }, 3400);
+  readoutText.style.transition = 'opacity .25s ease';
+</script>
+
+</body>
+</html>
